@@ -32,9 +32,10 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 
-from ros2action.api import get_action_names_and_types
+from rclpy.action import get_action_names_and_types
+from rclpy.node import NodeNameNonExistentError
 from ros2interface.api import type_completer
 from ros2node.api import (
     get_node_names,
@@ -200,9 +201,13 @@ def get_node_info(
     node_names = get_node_names(node=_node, include_hidden_nodes=include_hidden)
     if node_name in [n.full_name for n in node_names]:
         # Only the name of each item is required as output.
-        subscribers = get_node_subscriptions(node_name)
-        publishers = get_node_publications(node_name)
-        services = get_node_services(node_name)
+        try:
+            subscribers = get_node_subscriptions(node_name)
+            publishers = get_node_publications(node_name)
+            services = get_node_services(node_name)
+        except NodeNameNonExistentError:
+            # The node went away after the check above.
+            return None
 
         return subscribers, publishers, services
     return None
@@ -311,7 +316,11 @@ def get_channel_info(
         channel_info_list = []
         node_list = get_nodes(include_hidden)
         for node in node_list:
-            channel_info = getter_function(node)
+            try:
+                channel_info = getter_function(node)
+            except NodeNameNonExistentError:
+                # The node went away after get_nodes() listed it.
+                continue
             if channel in channel_info:
                 channel_info_list.append(node)
         return channel_info_list
@@ -366,7 +375,7 @@ def get_action_type(action_name: str) -> str:
 
     If the action does not exist, an empty string is returned.
     """
-    names_and_types = get_action_names_and_types(node=_node)
+    names_and_types = get_action_names_and_types(cast("Node", _node))
 
     for name, types in names_and_types:
         if name == action_name and types:
