@@ -2,44 +2,37 @@
 Changelog for package rosbridge_test_msgs
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-2.8.0 (2026-12-04)
+2.0.9 (2026-12-04)
 ------------------
-* fix: Support bounded string fields in message conversion (`#1379 <https://github.com/RobotWebTools/rosbridge_suite/issues/1379>`_) (`#1381 <https://github.com/RobotWebTools/rosbridge_suite/issues/1381>`_)
-* fix: Support wstring fields in message conversion (`#1316 <https://github.com/RobotWebTools/rosbridge_suite/issues/1316>`_) (`#1326 <https://github.com/RobotWebTools/rosbridge_suite/issues/1326>`_)
+* fix: Support bounded string fields in message conversion (`#1379 <https://github.com/RobotWebTools/rosbridge_suite/issues/1379>`_) (`#1382 <https://github.com/RobotWebTools/rosbridge_suite/issues/1382>`_)
+* fix: Support wstring fields in message conversion (`#1316 <https://github.com/RobotWebTools/rosbridge_suite/issues/1316>`_) (`#1327 <https://github.com/RobotWebTools/rosbridge_suite/issues/1327>`_)
 * Contributors: Lim Jooyoung, vpfkfl753
 
-2.7.1 (2026-08-12)
+2.0.8 (2026-08-12)
 ------------------
 
-2.7.0 (2026-05-27)
+2.0.7 (2026-05-27)
 ------------------
 
-2.6.0 (2026-04-02)
+2.0.6 (2026-04-02)
 ------------------
 
-2.5.0 (2026-03-02)
+2.0.5 (2026-03-02)
 ------------------
 
-2.4.2 (2025-11-20)
+2.0.4 (2025-11-20)
 ------------------
 
-2.4.1 (2025-11-17)
+2.0.3 (2025-11-17)
 ------------------
 
-2.4.0 (2025-11-04)
+2.0.2 (2025-11-05)
 ------------------
-* fix: Clean up package dependencies (`#1053 <https://github.com/RobotWebTools/rosbridge_suite/issues/1053>`_)
+* chore: Update maintainers (`#1066 <https://github.com/RobotWebTools/rosbridge_suite/issues/1066>`_)
+* fix: Clean up package dependencies (`#1054 <https://github.com/RobotWebTools/rosbridge_suite/issues/1054>`_)
 * Contributors: Błażej Sowa
 
-2.3.0 (2025-05-19)
-------------------
-
-2.2.0 (2025-02-26)
-------------------
-* Update maintainers (`#1000 <https://github.com/RobotWebTools/rosbridge_suite/issues/1000>`_)
-* Contributors: Błażej Sowa
-
-2.1.0 (2024-10-08)
+2.0.1 (2025-05-19)
 ------------------
 
 2.0.0 (2024-10-08)
