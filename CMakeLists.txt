@@ -29,6 +29,10 @@ if(BUILD_TESTING)
     "test/test_stress_clients.py"
     TIMEOUT 60
   )
+  ament_add_ros_isolated_pytest_test(test_signal_handling
+    "test/test_signal_handling.py"
+    TIMEOUT 120
+  )
 
   add_launch_test(test/websocket/event_loop_starvation.test.py)
   add_launch_test(test/websocket/advertise_action.test.py)
@@ -41,6 +45,9 @@ if(BUILD_TESTING)
   add_launch_test(test/websocket/transient_local_publisher.test.py)
   add_launch_test(test/websocket/best_effort_publisher.test.py)
   add_launch_test(test/websocket/multiple_subscribers_raw.test.py)
+
+  # Doesn't depend on the executor type, so just run once
+  add_launch_test(test/websocket/version_handler.test.py)
 
   find_package(ament_cmake_mypy REQUIRED)
   ament_mypy()
