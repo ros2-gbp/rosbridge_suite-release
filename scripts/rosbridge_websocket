@@ -51,10 +51,11 @@ from tornado.httpserver import HTTPServer
 from tornado.netutil import bind_sockets
 from tornado.web import Application
 
-from rosbridge_server import ClientManager, RosbridgeWebSocket
+from rosbridge_server import ClientManager, RosbridgeVersionHandler, RosbridgeWebSocket
 
 if TYPE_CHECKING:
     from tornado.routing import _RuleList
+    from tornado.web import RequestHandler
 
 
 SERVER_PARAMETERS = (
@@ -66,7 +67,7 @@ SERVER_PARAMETERS = (
     ("certfile", str, "", "Path to the SSL certificate file."),
     ("keyfile", str, "", "Path to the SSL key file."),
     # Tornado settings
-    ("websocket_ping_interval", float, 0.0, "Interval in seconds for WebSocket ping messages."),
+    ("websocket_ping_interval", float, 10.0, "Interval in seconds for WebSocket ping messages."),
     ("websocket_ping_timeout", float, 30.0, "Timeout in seconds for WebSocket ping responses."),
     # Websocket handler parameters
     (
@@ -137,7 +138,11 @@ class RosbridgeWebsocketNode(Node):
 
         # To be able to access the list of topics and services,
         # you must be able to access the rosapi services.
-        if self.protocol_parameters["services_glob"] is not None:
+        # An explicit empty list denies all services and must stay empty.
+        if (
+            self.protocol_parameters["services_glob"] is not None
+            and len(self.protocol_parameters["services_glob"]) > 0
+        ):
             self.protocol_parameters["services_glob"].append("/rosapi/*")
 
         RosbridgeWebSocket.protocol_parameters = self.protocol_parameters
@@ -225,9 +230,12 @@ class RosbridgeWebsocketNode(Node):
         )
 
     def _start_server(self) -> None:
-        handlers = [(r"/", RosbridgeWebSocket), (r"", RosbridgeWebSocket)]
+        handlers: list[tuple[str, type[RequestHandler]]] = []
         if self.url_path != "/":
-            handlers = [(rf"{self.url_path}", RosbridgeWebSocket)]
+            handlers.append((rf"{self.url_path}", RosbridgeWebSocket))
+        else:
+            handlers.extend([(r"/", RosbridgeWebSocket), (r"", RosbridgeWebSocket)])
+        handlers.append((r"/version", RosbridgeVersionHandler))
 
         application = Application(
             handlers=cast("_RuleList", handlers),
@@ -283,8 +291,20 @@ async def async_main() -> None:
         executor.shutdown()
         signal_handled = True
 
-    for sig in (signal.SIGINT, signal.SIGTERM):
-        loop.add_signal_handler(sig, handle_signal)
+    signals = [signal.SIGINT, signal.SIGTERM]
+    if sys.platform == "win32":
+        # Ctrl+Break in a Windows console. Windows never delivers SIGTERM from
+        # outside the process, so SIGINT and SIGBREAK are the ones that matter there.
+        signals.append(signal.SIGBREAK)
+
+    for sig in signals:
+        try:
+            loop.add_signal_handler(sig, handle_signal)
+        except NotImplementedError:  # noqa: PERF203
+            # asyncio does not support signal handlers on Windows. Fall back to the
+            # signal module and pass the call on to the event loop. The handler runs
+            # in the main thread, which is the one running the loop.
+            signal.signal(sig, lambda _signum, _frame: loop.call_soon_threadsafe(handle_signal))
 
     await stop_event.wait()
     spin_thread.join()
