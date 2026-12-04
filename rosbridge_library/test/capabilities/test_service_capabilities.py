@@ -31,18 +31,18 @@ class TestServiceCapabilities(unittest.TestCase):
             "send_action_goals_in_new_thread": False,
         }
 
+        self.log_entries: list[tuple[str, str]] = []
         self.proto = Protocol(self._testMethodName, self.node, protocol_parameters)
         # change the log function so we can verify errors are logged
-        self.proto.log = self.mock_log  # type: ignore[assignment]
+        self.proto.log = self.mock_log  # type: ignore[method-assign]
         # change the send callback so we can access the rosbridge messages
         # being sent
-        self.proto.send = self.local_send_cb  # type: ignore[assignment]
+        self.proto.send = self.local_send_cb  # type: ignore[method-assign]
         self.advertise = AdvertiseService(self.proto)
         self.unadvertise = UnadvertiseService(self.proto)
         self.response = ServiceResponse(self.proto)
         self.call_service = CallService(self.proto)
         self.received_message: dict[str, Any] | bytes | None = None
-        self.log_entries: list[tuple[str, str]] = []
 
     def tearDown(self) -> None:
         self.node.destroy_node()
@@ -94,6 +94,24 @@ class TestServiceCapabilities(unittest.TestCase):
             )
         )
         self.advertise.advertise_service(advertise_msg)
+        self.assertIn(service_path, self.proto.external_service_list)
+
+    def test_advertise_service_rejects_empty_glob(self) -> None:
+        self.advertise.services_glob = []
+        service_path = "/blocked_service"
+        advertise_msg = loads(
+            dumps(
+                {
+                    "op": "advertise_service",
+                    "type": "std_srvs/SetBool",
+                    "service": service_path,
+                }
+            )
+        )
+
+        self.advertise.advertise_service(advertise_msg)
+
+        self.assertNotIn(service_path, self.proto.external_service_list)
 
     def test_call_advertised_service(self) -> None:
         # Advertise the service
@@ -160,7 +178,6 @@ class TestServiceCapabilities(unittest.TestCase):
         self.assertEqual(self.received_message["op"], "service_response")
         self.assertTrue(self.received_message["result"])
 
-    @unittest.skip("Gets stuck in rclpy.shutdown on teardown")
     def test_call_advertised_service_with_timeout(self) -> None:
         # Advertise the service
         service_path = "/set_bool_3"

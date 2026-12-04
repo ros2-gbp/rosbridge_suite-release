@@ -19,10 +19,6 @@ if TYPE_CHECKING:
 
 
 class TestMessageConversion(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls) -> None:
-        message_conversion.configure()
-
     def validate_instance(self, inst1: ROSMessage) -> None:
         """
         Validate that the instance is correct by serializing and deserializing it.
@@ -58,24 +54,26 @@ class TestMessageConversion(unittest.TestCase):
         for msg in [{"data": data_value}, loads(dumps({"data": data_value}))]:
             inst = ros_loader.get_message_instance(msgtype)
             message_conversion.populate_instance(msg, inst)
-            self.assertEqual(inst.data, data_value)  # type: ignore[attr-defined]
+            assert hasattr(inst, "data")
+            self.assertEqual(inst.data, data_value)
             self.validate_instance(inst)
             extracted = message_conversion.extract_values(inst)
             for msg2 in [extracted, loads(dumps(extracted))]:
                 self.msgs_equal(msg, msg2)
                 self.assertEqual(msg["data"], msg2["data"])
-                self.assertEqual(msg2["data"], inst.data)  # type: ignore[attr-defined]
+                self.assertEqual(msg2["data"], inst.data)
 
     def do_byte_test(self, data_value: int, msgtype: str) -> None:
         for msg in [{"data": data_value}]:
             inst = ros_loader.get_message_instance(msgtype)
             message_conversion.populate_instance(msg, inst)
-            self.assertEqual(inst.data, bytes([data_value]))  # type: ignore[attr-defined]
+            assert hasattr(inst, "data")
+            self.assertEqual(inst.data, bytes([data_value]))
             self.validate_instance(inst)
             extracted = message_conversion.extract_values(inst)
             for msg2 in [extracted, loads(dumps(extracted))]:
                 self.assertEqual(msg["data"], msg2["data"])
-                self.assertEqual(bytes([msg2["data"]]), inst.data)  # type: ignore[attr-defined]
+                self.assertEqual(bytes([msg2["data"]]), inst.data)
 
     def do_test(self, orig_msg: dict[str, Any], msgtype: str) -> None:
         for msg in [orig_msg, loads(dumps(orig_msg))]:
@@ -133,6 +131,14 @@ class TestMessageConversion(unittest.TestCase):
                 self.assertEqual(
                     dumps({"data": message_conversion._from_inst(msg, rostype)}), '{"data": null}'
                 )
+
+    def test_float_array_special_cases(self) -> None:
+        for dtype, rostype in [(np.float32, "float32[4]"), (np.float64, "float64[4]")]:
+            values = np.array([1.0, float("inf"), -float("inf"), float("nan")], dtype=dtype)
+            extracted = message_conversion._from_inst(values, rostype)
+
+            self.assertEqual(extracted, [1.0, None, None, None])
+            self.assertEqual(dumps(extracted, allow_nan=False), "[1.0, null, null, null]")
 
     def test_signed_int_base_msgs(self) -> None:
         int8s = range(-127, 128)
@@ -214,6 +220,54 @@ class TestMessageConversion(unittest.TestCase):
         for x in message_conversion.ros_primitive_types:
             self.do_primitive_test(x, "std_msgs/String")
 
+    def test_wstring_msg(self) -> None:
+        for value in ["", "hello", "Grüße 世界"]:
+            with self.subTest(value=value):
+                self.do_test(
+                    {
+                        "data": value,
+                        "values": [value],
+                        "fixed_values": ["", value, "hello"],
+                        "bounded_values": [value],
+                    },
+                    "rosbridge_test_msgs/TestWString",
+                )
+
+    def test_wstring_rejects_number(self) -> None:
+        inst = ros_loader.get_message_instance("rosbridge_test_msgs/TestWString")
+        with self.assertRaises(message_conversion.FieldTypeMismatchException):
+            message_conversion.populate_instance({"data": 42}, inst)
+
+    def test_bounded_string_msg(self) -> None:
+        for value in ["", "hello", "Grüße"]:
+            with self.subTest(value=value):
+                self.do_test(
+                    {
+                        "data": value,
+                        "values": [value],
+                        "fixed_values": ["", value],
+                        "bounded_values": [value, "hello"],
+                        "wide_data": value,
+                        "wide_values": [value],
+                    },
+                    "rosbridge_test_msgs/TestBoundedString",
+                )
+
+    def test_bounded_string_rejects_number(self) -> None:
+        msgs: list[dict[str, Any]] = [
+            {"data": 42},
+            {"values": [42]},
+            {"fixed_values": ["", 42]},
+            {"bounded_values": [42]},
+            {"wide_data": 42},
+            {"wide_values": [42]},
+        ]
+        for msg in msgs:
+            with self.subTest(msg=msg):
+                inst = ros_loader.get_message_instance("rosbridge_test_msgs/TestBoundedString")
+                with self.assertRaises(message_conversion.FieldTypeMismatchException):
+                    message_conversion.populate_instance(msg, inst)
+
     def test_time_msg(self) -> None:
         now_inst = message_conversion._to_inst(
             "now", "builtin_interfaces/Time", "builtin_interfaces/Time"
@@ -289,7 +343,7 @@ class TestMessageConversion(unittest.TestCase):
             assert hasattr(inst, "data")
             message_conversion.populate_instance(msg, inst)
             self.validate_instance(inst)
-            return inst.data  # type: ignore[attr-defined]
+            return inst.data
 
         for msgtype in ["TestChar", "TestUInt8"]:
             rostype = "rosbridge_test_msgs/" + msgtype
@@ -324,7 +378,7 @@ class TestMessageConversion(unittest.TestCase):
             assert hasattr(inst, "data")
             message_conversion.populate_instance(msg, inst)
             self.validate_instance(inst)
-            return inst.data  # type: ignore[attr-defined]
+            return inst.data
 
         for msgtype in ["TestFloat32Array"]:
             rostype = "rosbridge_test_msgs/" + msgtype
@@ -360,7 +414,7 @@ class TestMessageConversion(unittest.TestCase):
             assert hasattr(inst, "data")
             message_conversion.populate_instance(msg, inst)
             self.validate_instance(inst)
-            return inst.data  # type: ignore[attr-defined]
+            return inst.data
 
         for msgtype in ["TestNestedBoundedArray"]:
             rostype = "rosbridge_test_msgs/" + msgtype

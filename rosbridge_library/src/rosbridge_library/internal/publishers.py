@@ -40,6 +40,7 @@ from rclpy.duration import Duration
 from rclpy.qos import DurabilityPolicy, QoSProfile
 
 from rosbridge_library.internal import message_conversion, ros_loader
+from rosbridge_library.internal.executor_helpers import schedule_on_executor
 from rosbridge_library.internal.message_conversion import msg_class_type_repr
 from rosbridge_library.internal.topics import (
     TopicNotEstablishedException,
@@ -50,6 +51,7 @@ from rosbridge_library.internal.type_support import ROSMessage, ROSMessageT
 
 if TYPE_CHECKING:
     from rclpy.node import Node
+    from rclpy.publisher import Publisher
 
 
 class MultiPublisher(Generic[ROSMessageT]):
@@ -101,7 +103,7 @@ class MultiPublisher(Generic[ROSMessageT]):
         if topic_types is not None:
             if len(topic_types) > 1:
                 node_handle.get_logger().warning(
-                    f"More than one topic type detected: {topic_types}"
+                    f"More than one topic type detected: {topic_types} for topic {topic}"
                 )
             topic_type = topic_types[0]
 
@@ -130,7 +132,7 @@ class MultiPublisher(Generic[ROSMessageT]):
         self.msg_class = msg_class
         self.qos_profile: QoSProfile = qos
 
-        self.publisher = node_handle.create_publisher(
+        self.publisher: Publisher[ROSMessageT] = node_handle.create_publisher(
             msg_class, topic, qos_profile=self.qos_profile
         )
 
@@ -157,7 +159,13 @@ class MultiPublisher(Generic[ROSMessageT]):
 
     def unregister(self) -> None:
         """Unregister the publisher and clear the clients."""
-        self.node_handle.destroy_publisher(self.publisher)
+        # PublisherManager calls this from a Timer thread. Destroying the publisher there
+        # races the executor's wait-set rebuild (ros2/rclpy#1142), so schedule it on the
+        # executor, as subscriptions and service clients already are.
+        publisher = self.publisher
+        schedule_on_executor(
+            self.node_handle, lambda: self.node_handle.destroy_publisher(publisher)
+        )
         self.clients.clear()
 
     def verify_type(self, msg_type: str) -> None:

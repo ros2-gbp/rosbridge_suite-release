@@ -44,7 +44,9 @@ from rosbridge_library.internal.actions import ActionClientHandler
 from rosbridge_library.internal.message_conversion import extract_values
 
 if TYPE_CHECKING:
-    from rosbridge_library.internal.type_support import FeedbackMessage, ROSMessage
+    from rclpy.type_support import FeedbackMessage
+
+    from rosbridge_library.internal.type_support import ROSMessage
     from rosbridge_library.protocol import Protocol
 
 
@@ -73,14 +75,14 @@ class SendActionGoal(Capability):
         # Register the operations that this capability provides
         if self.send_action_goals_in_new_thread:
             # Sends the action goal in a separate thread so multiple actions can be processed simultaneously.
-            protocol.node_handle.get_logger().info("Sending action goals in new thread")
+            protocol.log("info", "Sending action goals in new threads")
             protocol.register_operation(
                 "send_action_goal",
                 lambda msg: Thread(target=self.send_action_goal, args=(msg,)).start(),
             )
         else:
             # Sends the actions goal in this thread, so actions block and must be processed sequentially.
-            protocol.node_handle.get_logger().info("Sending action goals in existing thread")
+            protocol.log("info", "Sending action goals in existing thread")
             protocol.register_operation("send_action_goal", self.send_action_goal)
 
         # Always register goal canceling in a new thread.
@@ -132,7 +134,7 @@ class SendActionGoal(Capability):
         f_cb = partial(self._feedback, cid, action) if message.get("feedback", False) else None
 
         # Run action client handler in the same thread.
-        client_handler: ActionClientHandler[ROSMessage, ROSMessage, ROSMessage] = (
+        client_handler: ActionClientHandler[ROSMessage, ROSMessage, ROSMessage, Any] = (
             ActionClientHandler(
                 trim_action_name(action),
                 action_type,

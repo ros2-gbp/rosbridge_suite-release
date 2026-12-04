@@ -32,12 +32,13 @@
 
 from __future__ import annotations
 
+import re
 import time
 from typing import TYPE_CHECKING, Any
 
 from rosbridge_library.capabilities.fragmentation import Fragmentation
-from rosbridge_library.internal import message_conversion, publishers
-from rosbridge_library.util import bson, json
+from rosbridge_library.internal import publishers
+from rosbridge_library.util import json
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -58,15 +59,10 @@ def is_number(s: object) -> bool | None:
         return False
 
 
-def has_binary(obj: object) -> bool:
-    """Return True if obj is a binary or contains a binary attribute."""
-    if isinstance(obj, list):
-        return any(has_binary(item) for item in obj)
-
-    if isinstance(obj, dict):
-        return any(has_binary(obj[item]) for item in obj)
-
-    return isinstance(obj, bson.binary.Binary)
+# Characters that matter while looking for the end of a JSON object: string delimiters and braces.
+_STRUCTURAL = re.compile(r'["{}]')
+# Characters that matter inside a JSON string: the closing quote and the escape character.
+_STRING_SPECIAL = re.compile(r'["\\]')
 
 
 class Protocol:
@@ -85,9 +81,6 @@ class Protocol:
     # ..same for other parameters
     fragment_size = None
     png = None
-    # buffer used to gather partial JSON-objects (could be caused by small tcp-buffers or similar..)
-    buffer = ""
-    old_buffer = ""
     busy = False
 
     # tracks topics advertised by the client
@@ -102,8 +95,6 @@ class Protocol:
     # .. depends on message_size/bandwidth/performance/client_limits/...
     # !! this might be related to (or even be avoided by using) throttle_rate !!
     delay_between_messages: float = 0.0
-    # Use only BSON for the whole communication if the server has been started with bson_only_mode:=True
-    bson_only_mode: bool = False
 
     parameters: dict[str, Any] | None = None
 
@@ -128,106 +119,159 @@ class Protocol:
         self.external_action_list = {}
 
         if self.parameters:
-            for param_name in ("max_message_size", "delay_between_messages", "bson_only_mode"):
+            for param_name in ("max_message_size", "delay_between_messages"):
                 if param_name in self.parameters:
                     setattr(self, param_name, self.parameters[param_name])
 
         # Configure internal modules
-        message_conversion.configure(self.parameters)
         publishers.configure(self.parameters)
 
         self.fragment_size = self.max_message_size
 
-    # added default message_string="" to allow recalling incoming until buffer is empty without giving a parameter
-    # --> allows to get rid of (..or minimize) delay between client-side sends
+        # State for gathering a JSON object that arrives in several parts (could be caused by small
+        # tcp-buffers or similar). See _next_object.
+        self._partial: list[str] = []
+        self._partial_size = 0
+        self._depth = 0
+        self._in_string = False
+        self._escaped = False
+
+    @property
+    def buffer(self) -> str:
+        """The incomplete message received so far, if any."""
+        return "".join(self._partial)
+
     def incoming(self, message_string: str = "") -> None:
         """
-        Process an incoming message from the client.
+        Process incoming data from the client.
 
-        :param message_string: The wire-level message sent by the client
+        The data can hold any number of complete messages and can end in the middle of one, which
+        is completed by the following calls. All data is scanned once, however it is split up.
+
+        If the data is exactly one message, it is processed right away. This also discards an
+        incomplete message kept from earlier calls, so that a stray "{" cannot hold back the
+        messages that follow it. While one is kept, data only counts as a message if it is an
+        object with an "op", so that a piece of a larger message is not taken for one.
+
+        :param message_string: The wire-level data sent by the client
         """
-        if len(self.buffer) > 0:
-            self.buffer = self.buffer + message_string
-        else:
-            self.buffer = message_string
-        msg = None
-
-        # take care of having multiple JSON-objects in receiving buffer
-        # ..first, try to load the whole buffer as a JSON-object
-        try:
-            msg = self.deserialize(self.buffer)
-            self.buffer = ""
-
-        # if loading the whole object fails, try to load a part of it
-        # (from first opening bracket "{" to next closing bracket "}")
-        # .. this causes Exceptions on "inner" closing brackets --> so I suppressed logging of deserialization errors
-        except Exception:
-            if self.bson_only_mode:
-                # Since BSON should be used in conjunction with a network handler that receives exactly one full BSON
-                # message. This will then be passed to self.deserialize and shouldn't cause any exceptions because of
-                # fragmented messages (broken or invalid messages might still be sent tough)
-                self.log("error", "Exception in deserialization of BSON")
-
-            else:
-                # TODO: handling of partial/multiple/broken json data in incoming buffer
-                # This way is problematic when json contains nested json-objects
-                # ( e.g. { ... { "config": [0,1,2,3] } ...  } )
-                # If outer json is not fully received, stepping through opening brackets will find { "config" : ... }
-                # as a valid json object and pass this "inner" object to rosbridge and throw away the leading part of
-                # the "outer" object. Solution for now: check for "op"-field. I can still imagine cases where a nested
-                # message (e.g. complete service_response fits into the data field of a fragment..) would cause trouble,
-                # but if a response fits as a whole into a fragment, simply do not pack it into a fragment.
-                #
-                # --> from that follows current limitation:
-                #     fragment data must NOT (!) contain a complete json-object that has an "op-field"
-                #
-                # An alternative solution would be to only check from first opening bracket and have a time out on data
-                # in input buffer (to handle broken data)
-                opening_brackets = [i for i, letter in enumerate(self.buffer) if letter == "{"]
-                closing_brackets = [i for i, letter in enumerate(self.buffer) if letter == "}"]
-
-                for start in opening_brackets:
-                    for end in closing_brackets:
-                        try:
-                            msg = self.deserialize(self.buffer[start : end + 1])
-                            if msg.get("op", None) is not None:
-                                # TODO: check if throwing away leading data like this is okay.. loops look okay..
-                                self.buffer = self.buffer[end + 1 : len(self.buffer)]
-                                # jump out of inner loop if json-decode succeeded
-                                break
-                        except Exception:
-                            # debug json-decode errors with this line
-                            # print e
-                            pass
-                    # if load was successful break outer loop, too.
-                    # No need to check if json begins at a "later" opening bracket.
-                    if msg is not None:
-                        break
-
-        # if decoding of buffer failed .. simply return
-        if msg is None:
+        # The usual case: the data is exactly one message.
+        msg = self._try_deserialize(message_string)
+        if msg is not None and (not self._partial or (isinstance(msg, dict) and "op" in msg)):
+            self._reset_scan()
+            self._process_message(msg)
             return
 
+        pos = 0
+        while (found := self._next_object(message_string, pos)) is not None:
+            object_string, pos = found
+            msg = self._try_deserialize(object_string)
+            # Objects without an "op" are not messages, so they are skipped.
+            if isinstance(msg, dict) and msg.get("op", None) is not None:
+                self._process_message(msg)
+
+    def _try_deserialize(self, data: str) -> dict[str, Any] | None:
+        try:
+            return self.deserialize(data)
+        except Exception:
+            return None
+
+    def _next_object(self, text: str, pos: int) -> tuple[str, int] | None:
+        """
+        Find the next complete top-level JSON object in the incoming data.
+
+        Scans ``text`` from ``pos`` once, tracking string literals and brace depth, and skips
+        everything outside of an object. An object that is not complete by the end of ``text`` is
+        kept, together with the scanner state, and the next call continues where this one stopped.
+        Its size is limited to ``max_message_size``; a longer one is dropped.
+
+        :param text: The data received
+        :param pos: Where to start scanning in ``text``
+        :return: The text of the object and the position after it, or None if there is no more
+            complete object in ``text``
+        """
+        size = len(text)
+        depth, in_string, escaped = self._depth, self._in_string, self._escaped
+        # Where the object starts in text. One left over from an earlier call starts before it.
+        start = 0 if depth > 0 else -1
+
+        while pos < size:
+            if depth == 0:
+                start = text.find("{", pos)
+                if start < 0:
+                    pos = size
+                    break
+                depth = 1
+                pos = start + 1
+            elif escaped:
+                escaped = False
+                pos += 1
+            elif in_string:
+                match = _STRING_SPECIAL.search(text, pos)
+                if match is None:
+                    pos = size
+                    continue
+                pos = match.end()
+                if match.group() == "\\":
+                    escaped = True
+                else:
+                    in_string = False
+            else:
+                match = _STRUCTURAL.search(text, pos)
+                if match is None:
+                    pos = size
+                    continue
+                pos = match.end()
+                char = match.group()
+                if char == '"':
+                    in_string = True
+                elif char == "{":
+                    depth += 1
+                else:
+                    depth -= 1
+                    if depth == 0:
+                        object_string = "".join(self._partial) + text[start:pos]
+                        self._reset_scan()
+                        return object_string, pos
+
+        if depth == 0:
+            # No object in progress, so none of the data scanned is part of a message.
+            self._reset_scan()
+            return None
+
+        self._partial.append(text[start:])
+        self._partial_size += size - start
+        if self._partial_size > self.max_message_size:
+            self.log(
+                "error",
+                f"Dropping incomplete message larger than max_message_size "
+                f"({self.max_message_size} bytes)",
+            )
+            self._reset_scan()
+            return None
+        self._depth, self._in_string, self._escaped = depth, in_string, escaped
+        return None
+
+    def _reset_scan(self) -> None:
+        self._partial.clear()
+        self._partial_size = 0
+        self._depth = 0
+        self._in_string = False
+        self._escaped = False
+
+    def _process_message(self, msg: dict[str, Any]) -> None:
+        """Pass a message from the client to the operation it asks for."""
         # process fields JSON-message object that "control" rosbridge
         mid = None
         if "id" in msg:
             mid = msg["id"]
         if "op" not in msg:
-            if "receiver" in msg:
-                self.log(
-                    "error",
-                    "Received a rosbridge v1.0 message. "
-                    "Please refer to rosbridge.org for the correct format of rosbridge v2.0 messages. "
-                    f"Original message was: {message_string}",
-                )
-            else:
-                self.log(
-                    "error",
-                    "Received a message without an op. "
-                    f"All messages require 'op' field with value one of: {list(self.operations.keys())}. "
-                    "Original message was: {message_string}",
-                    mid,
-                )
+            self.log(
+                "error",
+                "Received a message without an op. "
+                f"All messages require 'op' field with value one of: {list(self.operations.keys())}.",
+                mid,
+            )
             return
         op = msg["op"]
         if op not in self.operations:
@@ -252,15 +296,7 @@ class Protocol:
         except Exception as exc:
             self.log("error", f"{op}: {exc!s}", mid)
 
-        # if anything left in buffer, re-call self.incoming
-        # TODO: check what happens if we have "garbage" on tcp-stack. Infinite loop might be triggered! Might get out of
-        # it when next valid JSON arrives since only data after last 'valid' closing bracket is kept.
-        if len(self.buffer) > 0 and self.old_buffer != self.buffer:
-            # try to avoid infinite loop..
-            self.old_buffer = self.buffer
-            self.incoming()
-
-    def outgoing(self, message: bson.BSON | bytearray | str, compression: str = "none") -> None:
+    def outgoing(self, message: bytes | str, compression: str = "none") -> None:
         """
         Pass an outgoing message to the client.
 
@@ -283,9 +319,12 @@ class Protocol:
         :param message: A dict of message values to be marshalled and sent
         :param cid: (optional) An associated id
         """
-        serialized = (
-            message if compression in ["cbor", "cbor-raw"] else self.serialize(message, cid)
-        )
+        serialized: bytes | str | None
+        if isinstance(message, bytes):
+            serialized = message
+        else:
+            serialized = self.serialize(message, cid)
+
         if serialized is not None:
             if self.png == "png":
                 # TODO: png compression on outgoing messages
@@ -306,10 +345,7 @@ class Protocol:
             # fragment list not empty -> send fragments
             if fragment_list is not None:
                 for fragment in fragment_list:
-                    if self.bson_only_mode:
-                        self.outgoing(bson.BSON.encode(fragment), compression)
-                    else:
-                        self.outgoing(json.dumps(fragment), compression)
+                    self.outgoing(json.dumps(fragment), compression)
                     # okay to use delay here (sender's send()-function) because rosbridge is sending next request only
                     # to service provider when last one had finished. If this was not the case, this delay would need to
                     # be implemented in service-provider's (meaning message receiver's) send_message()-function in
@@ -331,9 +367,9 @@ class Protocol:
 
     def serialize(
         self,
-        msg: bytearray | bson.BSON | dict[str, Any],
+        msg: dict[str, Any],
         cid: str | None = None,  # noqa: ARG002
-    ) -> bson.BSON | bytearray | str | None:
+    ) -> str | None:
         """
         Turn a dictionary of values into the appropriate wire-level representation.
 
@@ -345,16 +381,12 @@ class Protocol:
         :return: a JSON string representing the dictionary
         """
         try:
-            if isinstance(msg, bytearray):
-                return msg
-            if has_binary(msg) or self.bson_only_mode:
-                return bson.BSON.encode(msg)
             return json.dumps(msg)
         except Exception as e:
             self.log("error", f"Unable to serialize message '{msg}': {e}")
             return None
 
-    def deserialize(self, msg: str | bytes | bytearray, cid: str | None = None) -> dict[str, Any]:  # noqa: ARG002
+    def deserialize(self, msg: str, cid: str | None = None) -> dict[str, Any]:  # noqa: ARG002
         """
         Turn the wire-level representation into a dictionary of values.
 
@@ -366,9 +398,6 @@ class Protocol:
         :return: a dictionary of values
         """
         try:
-            if self.bson_only_mode:
-                bson_message = bson.BSON(msg)
-                return bson_message.decode()
             return json.loads(msg)
         except Exception:
             # if we did try to deserialize the whole buffer, first try to let self.incoming check for multiple/partial

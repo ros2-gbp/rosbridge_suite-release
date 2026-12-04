@@ -37,21 +37,17 @@ import math
 import re
 from base64 import standard_b64decode, standard_b64encode
 from collections.abc import Sequence
-from typing import TYPE_CHECKING, Any
+from typing import Any
 
 import numpy as np
 from builtin_interfaces.msg import Duration as DurationMsg
 from builtin_interfaces.msg import Time as TimeMsg
-from rclpy.clock import Clock, ClockType
+from rclpy.clock import Clock
+from rclpy.clock_type import ClockType
 from std_msgs.msg import Header as HeaderMsg
 
 from rosbridge_library.internal import ros_loader
 from rosbridge_library.internal.type_support import ROSMessage
-from rosbridge_library.util import bson
-
-if TYPE_CHECKING:
-    from collections.abc import Callable
-
 
 type_map = {
     "bool": ("bool", "boolean"),
@@ -68,7 +64,7 @@ type_map = {
         "uint64",
     ),
     "float": ("float32", "float64", "double", "float"),
-    "str": ("string"),
+    "str": ("string", "wstring"),
 }
 primitive_types = (bool, int, float, str)
 list_types = (list, tuple, np.ndarray, array.array)
@@ -96,56 +92,18 @@ ros_primitive_types = (
     "float",
     "double",
     "string",
+    "wstring",
 )
 ros_binary_types = ("uint8[]", "char[]", "sequence<uint8>", "sequence<char>")
 # Remove the list type wrapper, and length specifier, from rostypes i.e. sequence<double, 3>
 list_tokens = re.compile(r"<(.+?)(, \d+)?>")
 bounded_array_tokens = re.compile(r"(.+)\[.*\]")
+# Remove the length bound from bounded string rostypes i.e. string<10> or sequence<wstring<10>, 3>
+bounded_string_tokens = re.compile(r"\b(w?string)<\d+>")
 ros_binary_types_list_braces = (
     ("uint8[]", re.compile(r"uint8\[[^\]]*\]")),
     ("char[]", re.compile(r"char\[[^\]]*\]")),
 )
-
-module_configured = False
-binary_encoder = None
-bson_only_mode = False
-
-
-def configure(parameters: dict[str, Any] | None = None) -> None:
-    """
-    Configure the message_conversion module.
-
-    :param parameters: A dictionary of parameters to configure the module.
-    :type parameters: dict[str, Any] | None
-    :raises ValueError: If an unknown encoder type is specified.
-    """
-    global binary_encoder, bson_only_mode, module_configured
-
-    if module_configured:
-        return
-
-    binary_encoder_type = "default"
-
-    if parameters is not None:
-        binary_encoder_type = parameters.get("binary_encoder", binary_encoder_type)
-        bson_only_mode = parameters.get("bson_only_mode", bson_only_mode)
-
-    if binary_encoder_type == "bson" or bson_only_mode:
-        binary_encoder = bson.Binary
-    elif binary_encoder_type is None or binary_encoder_type in {"default", "b64"}:
-        binary_encoder = standard_b64encode
-    else:
-        err_msg = f"Unknown encoder type '{binary_encoder_type}'"
-        raise ValueError(err_msg)
-
-    module_configured = True
-
-
-def get_encoder() -> Callable[[ListType], bytes]:
-    assert module_configured and binary_encoder is not None, (
-        "message_conversion module is not configured"
-    )
-    return binary_encoder
 
 
 class InvalidMessageException(Exception):
@@ -212,7 +170,7 @@ def populate_instance(
             raise FieldTypeMismatchException(inst_type, ["header"], "dict", type(header_msg))
         if header_msg is None or "stamp" not in header_msg:
             assert hasattr(inst, "header")
-            header_inst = inst.header  # type: ignore[attr-defined]
+            header_inst = inst.header
             if isinstance(header_inst, HeaderMsg):
                 header_inst.stamp = clock.now().to_msg()
 
@@ -249,7 +207,10 @@ def _from_inst(
             if not isinstance(inst, list_types):
                 err_msg = f"inst is not a list type, but a {type(inst)}"
                 raise TypeError(err_msg)
-            encoded = get_encoder()(inst)
+            if isinstance(inst, list | tuple):
+                # Convert non-bytes iterable object to bytes for encoding
+                inst = bytes(inst)
+            encoded = standard_b64encode(inst)
             return encoded.decode("ascii")
 
     # Check for time or duration
@@ -278,9 +239,6 @@ def _from_inst(
 
 
 def _from_primitive_inst(inst: PrimitiveType | bytes, rostype: str) -> PrimitiveType | bytes | None:
-    if bson_only_mode:
-        return inst
-
     # JSON does not support Inf and NaN. They are mapped to None and encoded as null
     if rostype in type_map["float"]:
         if not isinstance(inst, float):
@@ -310,11 +268,14 @@ def _from_list_inst(inst: ListType, rostype: str) -> list:
 
     # Shortcut for primitives
     if base_rostype in ros_primitive_types:
-        # Convert to Built-in integer types to dump as JSON
+        # Convert NumPy numbers to built-in types for JSON encoding
         if isinstance(inst, np.ndarray) and (
             base_rostype in type_map["int"] or base_rostype in type_map["float"]
         ):
-            return inst.tolist()
+            converted_values = inst.tolist()
+            if base_rostype in type_map["int"]:
+                return converted_values
+            inst = converted_values
 
         if base_rostype not in type_map["float"]:
             return list(inst)
@@ -329,7 +290,7 @@ def _from_object_inst(inst: ROSMessage, _rostype: str) -> dict:
     # Equivalent for zip(inst.__slots__, inst._slot_types) in ROS1:
     for field_name, field_rostype in inst.get_fields_and_field_types().items():
         field_inst = getattr(inst, field_name)
-        msg[field_name] = _from_inst(field_inst, field_rostype)
+        msg[field_name] = _from_inst(field_inst, _remove_string_bounds(field_rostype))
     return msg
 
 
@@ -516,7 +477,7 @@ def _to_object_inst(
         if field_name not in inst_fields:
             raise NonexistentFieldException(roottype, field_stack)
 
-        field_rostype = inst_fields[field_name]
+        field_rostype = _remove_string_bounds(inst_fields[field_name])
         field_inst = getattr(inst, field_name)
 
         field_inst_value = _to_inst(
@@ -557,3 +518,24 @@ def _remove_list_indicators(rostype: str) -> str:
     # If neither pattern matches, this isn't a valid list type
     err_msg = f"Invalid rostype for list: {rostype}"
     raise ValueError(err_msg)
+
+
+def _remove_string_bounds(rostype: str) -> str:
+    """
+    Remove the length bound of bounded string types from rostype string.
+
+    Handles patterns like:
+    - string<10> -> string
+    - wstring<10> -> wstring
+    - sequence<string<10>, 3> -> sequence<string, 3>
+    - string<10>[2] -> string[2]
+
+    :param rostype: The ROS type string that may contain bounded string types
+    :type rostype: str
+    :return: The ROS type string with string bounds removed
+    :rtype: str
+    """
+    # Called for every field of every message, so skip the regex for the common case
+    if "string<" not in rostype:
+        return rostype
+    return bounded_string_tokens.sub(r"\1", rostype)

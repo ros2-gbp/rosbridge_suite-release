@@ -37,19 +37,19 @@ class TestActionCapabilities(unittest.TestCase):
             "send_action_goals_in_new_thread": False,
         }
 
+        self.log_entries: list[tuple[str, str]] = []
         self.proto = Protocol(self._testMethodName, self.node, protocol_parameters)
         # change the log function so we can verify errors are logged
-        self.proto.log = self.mock_log  # type: ignore[assignment]
+        self.proto.log = self.mock_log  # type: ignore[method-assign]
         # change the send callback so we can access the rosbridge messages
         # being sent
-        self.proto.send = self.local_send_cb  # type: ignore[assignment]
+        self.proto.send = self.local_send_cb  # type: ignore[method-assign]
         self.advertise = AdvertiseAction(self.proto)
         self.unadvertise = UnadvertiseAction(self.proto)
         self.result = ActionResult(self.proto)
         self.send_goal = SendActionGoal(self.proto)
         self.feedback = ActionFeedback(self.proto)
         self.received_message: dict[str, Any] | bytes | None = None
-        self.log_entries: list[tuple[str, str]] = []
 
         self.exec_thread = Thread(target=self.executor.spin)
         self.exec_thread.start()
@@ -111,6 +111,24 @@ class TestActionCapabilities(unittest.TestCase):
             )
         )
         self.advertise.advertise_action(advertise_msg)
+        self.assertIn(action_path, self.proto.external_action_list)
+
+    def test_advertise_action_rejects_empty_glob(self) -> None:
+        self.advertise.actions_glob = []
+        action_path = "/blocked_action"
+        advertise_msg = loads(
+            dumps(
+                {
+                    "op": "advertise_action",
+                    "type": "example_interfaces/Fibonacci",
+                    "action": action_path,
+                }
+            )
+        )
+
+        self.advertise.advertise_action(advertise_msg)
+
+        self.assertNotIn(action_path, self.proto.external_action_list)
 
     def test_execute_advertised_action(self) -> None:
         # Advertise the action
@@ -416,7 +434,9 @@ class TestActionCapabilities(unittest.TestCase):
         )
 
         Thread(
-            target=self.send_goal.send_action_goal, args=(goal_msg_after_readvertise,), daemon=True
+            target=self.send_goal.send_action_goal,
+            args=(goal_msg_after_readvertise,),
+            daemon=True,
         ).start()
 
         start_time = time.monotonic()
