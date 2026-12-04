@@ -1,3 +1,33 @@
+## rosbridge_suite (lyrical) - 4.3.0-1
+
+The packages in the `rosbridge_suite` repository were released into the `lyrical` distro by running `/usr/bin/bloom-release --rosdistro lyrical rosbridge_suite` on `Fri, 04 Dec 2026 13:19:17 -0000`
+
+These packages were released:
+- `rosapi`
+- `rosapi_msgs`
+- `rosbridge_library`
+- `rosbridge_msgs`
+- `rosbridge_server`
+- `rosbridge_suite`
+- `rosbridge_test_msgs`
+
+Version of package(s) in repository `rosbridge_suite`:
+
+- upstream repository: https://github.com/RobotWebTools/rosbridge_suite.git
+- release repository: https://github.com/ros2-gbp/rosbridge_suite-release.git
+- rosdistro version: `4.2.1-1`
+- old version: `4.2.1-1`
+- new version: `4.3.0-1`
+
+Versions of tools used:
+
+- bloom version: `0.14.4`
+- catkin_pkg version: `1.1.1`
+- rosdep version: `0.27.0`
+- rosdistro version: `1.1.0`
+- vcstools version: `0.1.42`
+
+
 ## rosbridge_suite (rolling) - 4.3.0-1
 
 The packages in the `rosbridge_suite` repository were released into the `rolling` distro by running `/usr/bin/bloom-release --rosdistro rolling rosbridge_suite` on `Fri, 04 Dec 2026 13:15:46 -0000`
