@@ -29,6 +29,10 @@ if(BUILD_TESTING)
     "test/test_stress_clients.py"
     TIMEOUT 60
   )
+  ament_add_ros_isolated_pytest_test(test_signal_handling
+    "test/test_signal_handling.py"
+    TIMEOUT 120
+  )
 
   # This test is currently failing with EventsExecutor, so we run it only with SingleThreadedExecutor for now.
   # TODO(bjsowa): Make this test pass with EventsExecutor.
@@ -64,6 +68,9 @@ if(BUILD_TESTING)
       ARGS "use_events_executor:=true"
     )
   endforeach()
+
+  # Doesn't depend on the executor type, so just run once
+  add_launch_test(test/websocket/version_handler.test.py)
 
   find_package(ament_cmake_mypy REQUIRED)
   ament_mypy()
