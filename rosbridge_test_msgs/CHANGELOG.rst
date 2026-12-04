@@ -2,33 +2,31 @@
 Changelog for package rosbridge_test_msgs
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-4.3.0 (2026-12-04)
+2.8.0 (2026-12-04)
 ------------------
-* fix: Support bounded string fields in message conversion (`#1379 <https://github.com/RobotWebTools/rosbridge_suite/issues/1379>`_)
-* fix: Support wstring fields in message conversion (`#1316 <https://github.com/RobotWebTools/rosbridge_suite/issues/1316>`_)
+* fix: Support bounded string fields in message conversion (`#1379 <https://github.com/RobotWebTools/rosbridge_suite/issues/1379>`_) (`#1381 <https://github.com/RobotWebTools/rosbridge_suite/issues/1381>`_)
+* fix: Support wstring fields in message conversion (`#1316 <https://github.com/RobotWebTools/rosbridge_suite/issues/1316>`_) (`#1326 <https://github.com/RobotWebTools/rosbridge_suite/issues/1326>`_)
 * Contributors: Lim Jooyoung, vpfkfl753
 
-4.2.1 (2026-08-12)
+2.7.1 (2026-08-12)
 ------------------
 
-4.2.0 (2026-05-27)
-------------------
-* chore: Update rosbridge_test_msgs cmake minimum version to 3.20 (`#1271 <https://github.com/RobotWebTools/rosbridge_suite/issues/1271>`_)
-* Contributors: Błażej Sowa
-
-4.1.0 (2026-04-02)
+2.7.0 (2026-05-27)
 ------------------
 
-4.0.0 (2026-03-02)
+2.6.0 (2026-04-02)
 ------------------
 
-3.0.2 (2025-11-20)
+2.5.0 (2026-03-02)
 ------------------
 
-3.0.1 (2025-11-17)
+2.4.2 (2025-11-20)
 ------------------
 
-3.0.0 (2025-11-04)
+2.4.1 (2025-11-17)
+------------------
+
+2.4.0 (2025-11-04)
 ------------------
 * fix: Clean up package dependencies (`#1053 <https://github.com/RobotWebTools/rosbridge_suite/issues/1053>`_)
 * Contributors: Błażej Sowa

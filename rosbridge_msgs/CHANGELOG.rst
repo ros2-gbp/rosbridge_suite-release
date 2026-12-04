@@ -2,30 +2,28 @@
 Changelog for package rosbridge_msgs
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-4.3.0 (2026-12-04)
+2.8.0 (2026-12-04)
 ------------------
 
-4.2.1 (2026-08-12)
+2.7.1 (2026-08-12)
 ------------------
 
-4.2.0 (2026-05-27)
-------------------
-* chore: Update cmake minimum version to 3.20 (`#1232 <https://github.com/RobotWebTools/rosbridge_suite/issues/1232>`_)
-* Contributors: Błażej Sowa
-
-4.1.0 (2026-04-02)
+2.7.0 (2026-05-27)
 ------------------
 
-4.0.0 (2026-03-02)
+2.6.0 (2026-04-02)
 ------------------
 
-3.0.2 (2025-11-20)
+2.5.0 (2026-03-02)
 ------------------
 
-3.0.1 (2025-11-17)
+2.4.2 (2025-11-20)
 ------------------
 
-3.0.0 (2025-11-04)
+2.4.1 (2025-11-17)
+------------------
+
+2.4.0 (2025-11-04)
 ------------------
 * Add pydocstyle lint checks and fix rosdoc2 warnings (`#1056 <https://github.com/RobotWebTools/rosbridge_suite/issues/1056>`_)
 * fix: Clean up package dependencies (`#1053 <https://github.com/RobotWebTools/rosbridge_suite/issues/1053>`_)

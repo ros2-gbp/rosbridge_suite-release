@@ -2,62 +2,60 @@
 Changelog for package rosbridge_server
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-4.3.0 (2026-12-04)
+2.8.0 (2026-12-04)
 ------------------
-* fix(rosbridge_server): Fall back to signal.signal where asyncio has no signal handlers (`#1375 <https://github.com/RobotWebTools/rosbridge_suite/issues/1375>`_)
-* fix(rosbridge_server): Enable websocket pings by default to drop dead clients (`#1383 <https://github.com/RobotWebTools/rosbridge_suite/issues/1383>`_)
-* Add rosbridge_server README.md migrated from wiki.ros.org (`#1345 <https://github.com/RobotWebTools/rosbridge_suite/issues/1345>`_)
-* feat: Add HTTP GET endpoint for querying protocol version (`#1210 <https://github.com/RobotWebTools/rosbridge_suite/issues/1210>`_)
-* feat: Improve some logging messages (`#1332 <https://github.com/RobotWebTools/rosbridge_suite/issues/1332>`_)
+* fix(rosbridge_server): Fall back to signal.signal where asyncio has no signal handlers (`#1375 <https://github.com/RobotWebTools/rosbridge_suite/issues/1375>`_) (`#1388 <https://github.com/RobotWebTools/rosbridge_suite/issues/1388>`_)
+* fix(rosbridge_server): Enable websocket pings by default to drop dead clients (`#1383 <https://github.com/RobotWebTools/rosbridge_suite/issues/1383>`_) (`#1385 <https://github.com/RobotWebTools/rosbridge_suite/issues/1385>`_)
+* Add rosbridge_server README.md migrated from wiki.ros.org (`#1345 <https://github.com/RobotWebTools/rosbridge_suite/issues/1345>`_) (`#1359 <https://github.com/RobotWebTools/rosbridge_suite/issues/1359>`_)
+* feat: Add HTTP GET endpoint for querying protocol version (`#1210 <https://github.com/RobotWebTools/rosbridge_suite/issues/1210>`_) (`#1340 <https://github.com/RobotWebTools/rosbridge_suite/issues/1340>`_)
+* feat: Improve some logging messages (`#1332 <https://github.com/RobotWebTools/rosbridge_suite/issues/1332>`_) (`#1336 <https://github.com/RobotWebTools/rosbridge_suite/issues/1336>`_)
 * fix(rosbridge): honor empty advertisement globs
 * Contributors: Błażej Sowa, Tully Foote, Yuval Grimberg
 
-4.2.1 (2026-08-12)
+2.7.1 (2026-08-12)
 ------------------
-* fix: Prevent event loop starvation by adding a write queue (`#1290 <https://github.com/RobotWebTools/rosbridge_suite/issues/1290>`_)
+* fix: Prevent event loop starvation by adding a write queue (backport `#1290 <https://github.com/RobotWebTools/rosbridge_suite/issues/1290>`_) (`#1294 <https://github.com/RobotWebTools/rosbridge_suite/issues/1294>`_)
 * Contributors: Błażej Sowa
 
-4.2.0 (2026-05-27)
+2.7.0 (2026-05-27)
 ------------------
-* feat: Provide separate arguments for publish and subscribe topic globs (`#1260 <https://github.com/RobotWebTools/rosbridge_suite/issues/1260>`_)
-* fix: mypy errors and flaky subscriber/publisher tests (`#1258 <https://github.com/RobotWebTools/rosbridge_suite/issues/1258>`_)
-* chore: Update cmake minimum version to 3.20 (`#1232 <https://github.com/RobotWebTools/rosbridge_suite/issues/1232>`_)
+* feat: Provide separate arguments for publish and subscribe topic globs (backport `#1260 <https://github.com/RobotWebTools/rosbridge_suite/issues/1260>`_) (`#1267 <https://github.com/RobotWebTools/rosbridge_suite/issues/1267>`_)
+* fix: mypy errors and flaky subscriber/publisher tests (backport `#1258 <https://github.com/RobotWebTools/rosbridge_suite/issues/1258>`_) (`#1261 <https://github.com/RobotWebTools/rosbridge_suite/issues/1261>`_) (`#1262 <https://github.com/RobotWebTools/rosbridge_suite/issues/1262>`_)
+* feat: Add an option to use EventsExecutor (backport `#1157 <https://github.com/RobotWebTools/rosbridge_suite/issues/1157>`_) (`#1158 <https://github.com/RobotWebTools/rosbridge_suite/issues/1158>`_)
 * Contributors: Błażej Sowa, Joshua Whitley, p7yong
 
-4.1.0 (2026-04-02)
+2.6.0 (2026-04-02)
 ------------------
-* fix: Race condition in subscription destruction (`#1194 <https://github.com/RobotWebTools/rosbridge_suite/issues/1194>`_)
-* feat: Create topic registrations in publish when topic not previously advertised (`#1203 <https://github.com/RobotWebTools/rosbridge_suite/issues/1203>`_)
-* fix: Prevent client destruction race condition (`#1183 <https://github.com/RobotWebTools/rosbridge_suite/issues/1183>`_)
-* fix: Race condition in websocket test (`#1185 <https://github.com/RobotWebTools/rosbridge_suite/issues/1185>`_)
-* feat: Add pep8-naming checks (`#1177 <https://github.com/RobotWebTools/rosbridge_suite/issues/1177>`_)
-* fix: Deadlock in concurrent module import in ros_loader (`#1173 <https://github.com/RobotWebTools/rosbridge_suite/issues/1173>`_)
-* feat: Add timeout parameters to launch (`#1174 <https://github.com/RobotWebTools/rosbridge_suite/issues/1174>`_)
-* feat: Drop support for BSON (`#1172 <https://github.com/RobotWebTools/rosbridge_suite/issues/1172>`_)
+* fix: Race condition in subscription destruction (backport `#1194 <https://github.com/RobotWebTools/rosbridge_suite/issues/1194>`_) (`#1208 <https://github.com/RobotWebTools/rosbridge_suite/issues/1208>`_)
+* feat: Create topic registrations in publish when topic not previously advertised (backport `#1203 <https://github.com/RobotWebTools/rosbridge_suite/issues/1203>`_) (`#1205 <https://github.com/RobotWebTools/rosbridge_suite/issues/1205>`_)
+* fix: Prevent client destruction race condition (backport `#1183 <https://github.com/RobotWebTools/rosbridge_suite/issues/1183>`_) (`#1189 <https://github.com/RobotWebTools/rosbridge_suite/issues/1189>`_)
+* fix: Race condition in websocket test (backport `#1185 <https://github.com/RobotWebTools/rosbridge_suite/issues/1185>`_) (`#1187 <https://github.com/RobotWebTools/rosbridge_suite/issues/1187>`_)
+* feat: Add pep8-naming checks (backport `#1177 <https://github.com/RobotWebTools/rosbridge_suite/issues/1177>`_) (`#1181 <https://github.com/RobotWebTools/rosbridge_suite/issues/1181>`_)
+* fix: Deadlock in concurrent module import in ros_loader (backport `#1173 <https://github.com/RobotWebTools/rosbridge_suite/issues/1173>`_) (`#1179 <https://github.com/RobotWebTools/rosbridge_suite/issues/1179>`_)
+* feat: Add timeout parameters to launch (backport `#1174 <https://github.com/RobotWebTools/rosbridge_suite/issues/1174>`_) (`#1176 <https://github.com/RobotWebTools/rosbridge_suite/issues/1176>`_)
 * Contributors: Błażej Sowa, FieldSwan
 
-4.0.0 (2026-03-02)
+2.5.0 (2026-03-02)
 ------------------
-* feat: Add an option to use EventsExecutor (`#1157 <https://github.com/RobotWebTools/rosbridge_suite/issues/1157>`_)
-* fix: Reduce idle CPU consumption of websocket server (`#1040 <https://github.com/RobotWebTools/rosbridge_suite/issues/1040>`_)
+* fix: Reduce idle CPU consumption of websocket server (backport `#1040 <https://github.com/RobotWebTools/rosbridge_suite/issues/1040>`_) (`#1153 <https://github.com/RobotWebTools/rosbridge_suite/issues/1153>`_)
 * Contributors: Błażej Sowa
 
-3.0.2 (2025-11-20)
+2.4.2 (2025-11-20)
 ------------------
-* fix: Use correct type for delay_between_messages parameter in launch file (`#1126 <https://github.com/RobotWebTools/rosbridge_suite/issues/1126>`_)
+* fix: Use correct type for delay_between_messages parameter in launch file (backport `#1126 <https://github.com/RobotWebTools/rosbridge_suite/issues/1126>`_) (`#1131 <https://github.com/RobotWebTools/rosbridge_suite/issues/1131>`_)
 * Contributors: Błażej Sowa
 
-3.0.1 (2025-11-17)
+2.4.1 (2025-11-17)
 ------------------
-* fix: Don't add rosapi services to glob patterns if we pass empty `services_glob` parameter (`#1115 <https://github.com/RobotWebTools/rosbridge_suite/issues/1115>`_)
+* fix: Don't add rosapi services to glob patterns if we pass empty `services_glob` parameter (backport `#1115 <https://github.com/RobotWebTools/rosbridge_suite/issues/1115>`_) (`#1116 <https://github.com/RobotWebTools/rosbridge_suite/issues/1116>`_)
 * Contributors: Błażej Sowa
 
-3.0.0 (2025-11-04)
+2.4.0 (2025-11-04)
 ------------------
-* chore: Update pre-commit hooks (`#1090 <https://github.com/RobotWebTools/rosbridge_suite/issues/1090>`_)
-* Fix mypy errors (`#1084 <https://github.com/RobotWebTools/rosbridge_suite/issues/1084>`_)
-* feat: New parameter and cli arguments handling  (`#1060 <https://github.com/RobotWebTools/rosbridge_suite/issues/1060>`_)
-* refactor: Add type annotations to all functions and methods (`#1069 <https://github.com/RobotWebTools/rosbridge_suite/issues/1069>`_)
+* chore: Update pre-commit hooks (backport `#1090 <https://github.com/RobotWebTools/rosbridge_suite/issues/1090>`_) (`#1092 <https://github.com/RobotWebTools/rosbridge_suite/issues/1092>`_)
+* Fix mypy errors (backport `#1084 <https://github.com/RobotWebTools/rosbridge_suite/issues/1084>`_) (`#1085 <https://github.com/RobotWebTools/rosbridge_suite/issues/1085>`_)
+* feat: New parameter and cli arguments handling (backport `#1060 <https://github.com/RobotWebTools/rosbridge_suite/issues/1060>`_) (`#1081 <https://github.com/RobotWebTools/rosbridge_suite/issues/1081>`_)
+* refactor: Add type annotations to all functions and methods (`#1079 <https://github.com/RobotWebTools/rosbridge_suite/issues/1079>`_)
 * fix: Change warn to warning (`#1067 <https://github.com/RobotWebTools/rosbridge_suite/issues/1067>`_)
 * refactor: Enable various ruff checks and fix lint errors (`#1059 <https://github.com/RobotWebTools/rosbridge_suite/issues/1059>`_)
 * fix: rosbridge_websocket cooperative shutdown (`#1048 <https://github.com/RobotWebTools/rosbridge_suite/issues/1048>`_)

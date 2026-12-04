@@ -37,8 +37,8 @@ import time
 from typing import TYPE_CHECKING, Any
 
 from rosbridge_library.capabilities.fragmentation import Fragmentation
-from rosbridge_library.internal import publishers
-from rosbridge_library.util import json
+from rosbridge_library.internal import message_conversion, publishers
+from rosbridge_library.util import bson, json
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -57,6 +57,17 @@ def is_number(s: object) -> bool | None:
         return True
     except ValueError:
         return False
+
+
+def has_binary(obj: object) -> bool:
+    """Return True if obj is a binary or contains a binary attribute."""
+    if isinstance(obj, list):
+        return any(has_binary(item) for item in obj)
+
+    if isinstance(obj, dict):
+        return any(has_binary(obj[item]) for item in obj)
+
+    return isinstance(obj, bson.binary.Binary)
 
 
 # Characters that matter while looking for the end of a JSON object: string delimiters and braces.
@@ -95,6 +106,8 @@ class Protocol:
     # .. depends on message_size/bandwidth/performance/client_limits/...
     # !! this might be related to (or even be avoided by using) throttle_rate !!
     delay_between_messages: float = 0.0
+    # Use only BSON for the whole communication if the server has been started with bson_only_mode:=True
+    bson_only_mode: bool = False
 
     parameters: dict[str, Any] | None = None
 
@@ -119,11 +132,12 @@ class Protocol:
         self.external_action_list = {}
 
         if self.parameters:
-            for param_name in ("max_message_size", "delay_between_messages"):
+            for param_name in ("max_message_size", "delay_between_messages", "bson_only_mode"):
                 if param_name in self.parameters:
                     setattr(self, param_name, self.parameters[param_name])
 
         # Configure internal modules
+        message_conversion.configure(self.parameters)
         publishers.configure(self.parameters)
 
         self.fragment_size = self.max_message_size
@@ -155,6 +169,18 @@ class Protocol:
 
         :param message_string: The wire-level data sent by the client
         """
+        if self.bson_only_mode:
+            # BSON should be used in conjunction with a network handler that receives exactly one
+            # full BSON message, so there is nothing to scan for. Broken or invalid messages might
+            # still be sent though.
+            try:
+                bson_msg = self.deserialize(message_string)
+            except Exception:
+                self.log("error", "Exception in deserialization of BSON")
+                return
+            self._process_message(bson_msg)
+            return
+
         # The usual case: the data is exactly one message.
         msg = self._try_deserialize(message_string)
         if msg is not None and (not self._partial or (isinstance(msg, dict) and "op" in msg)):
@@ -296,7 +322,7 @@ class Protocol:
         except Exception as exc:
             self.log("error", f"{op}: {exc!s}", mid)
 
-    def outgoing(self, message: bytes | str, compression: str = "none") -> None:
+    def outgoing(self, message: bson.BSON | bytearray | str, compression: str = "none") -> None:
         """
         Pass an outgoing message to the client.
 
@@ -319,12 +345,9 @@ class Protocol:
         :param message: A dict of message values to be marshalled and sent
         :param cid: (optional) An associated id
         """
-        serialized: bytes | str | None
-        if isinstance(message, bytes):
-            serialized = message
-        else:
-            serialized = self.serialize(message, cid)
-
+        serialized = (
+            message if compression in ["cbor", "cbor-raw"] else self.serialize(message, cid)
+        )
         if serialized is not None:
             if self.png == "png":
                 # TODO: png compression on outgoing messages
@@ -345,7 +368,10 @@ class Protocol:
             # fragment list not empty -> send fragments
             if fragment_list is not None:
                 for fragment in fragment_list:
-                    self.outgoing(json.dumps(fragment), compression)
+                    if self.bson_only_mode:
+                        self.outgoing(bson.BSON.encode(fragment), compression)
+                    else:
+                        self.outgoing(json.dumps(fragment), compression)
                     # okay to use delay here (sender's send()-function) because rosbridge is sending next request only
                     # to service provider when last one had finished. If this was not the case, this delay would need to
                     # be implemented in service-provider's (meaning message receiver's) send_message()-function in
@@ -367,9 +393,9 @@ class Protocol:
 
     def serialize(
         self,
-        msg: dict[str, Any],
+        msg: bytearray | bson.BSON | dict[str, Any],
         cid: str | None = None,  # noqa: ARG002
-    ) -> str | None:
+    ) -> bson.BSON | bytearray | str | None:
         """
         Turn a dictionary of values into the appropriate wire-level representation.
 
@@ -381,12 +407,16 @@ class Protocol:
         :return: a JSON string representing the dictionary
         """
         try:
+            if isinstance(msg, bytearray):
+                return msg
+            if has_binary(msg) or self.bson_only_mode:
+                return bson.BSON.encode(msg)
             return json.dumps(msg)
         except Exception as e:
             self.log("error", f"Unable to serialize message '{msg}': {e}")
             return None
 
-    def deserialize(self, msg: str, cid: str | None = None) -> dict[str, Any]:  # noqa: ARG002
+    def deserialize(self, msg: str | bytes | bytearray, cid: str | None = None) -> dict[str, Any]:  # noqa: ARG002
         """
         Turn the wire-level representation into a dictionary of values.
 
@@ -398,6 +428,9 @@ class Protocol:
         :return: a dictionary of values
         """
         try:
+            if self.bson_only_mode:
+                bson_message = bson.BSON(msg)
+                return bson_message.decode()
             return json.loads(msg)
         except Exception:
             # if we did try to deserialize the whole buffer, first try to let self.incoming check for multiple/partial

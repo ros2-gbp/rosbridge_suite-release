@@ -2,51 +2,49 @@
 Changelog for package rosapi
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-4.3.0 (2026-12-04)
+2.8.0 (2026-12-04)
 ------------------
-* fix(rosapi): Don't crash \*_details services on a type of the wrong kind (`#1371 <https://github.com/RobotWebTools/rosbridge_suite/issues/1371>`_)
-* fix(rosapi): Don't crash when a node exits during publishers/subscribers lookup (`#1370 <https://github.com/RobotWebTools/rosbridge_suite/issues/1370>`_)
-* fix(rosapi): get_param_names deny-all glob filtering (`#1361 <https://github.com/RobotWebTools/rosbridge_suite/issues/1361>`_)
-* fix(rosapi): Handle bounded string and sequence field types (`#1312 <https://github.com/RobotWebTools/rosbridge_suite/issues/1312>`_)
-* fix(rosapi): Don't crash on node_details for a node that is not running (`#1346 <https://github.com/RobotWebTools/rosbridge_suite/issues/1346>`_)
-* fix(rosapi): Keep the param client cache from crashing the node (`#1308 <https://github.com/RobotWebTools/rosbridge_suite/issues/1308>`_)
-* fix(rosapi): Resolve action types without ros2cli (`#1307 <https://github.com/RobotWebTools/rosbridge_suite/issues/1307>`_)
+* fix(rosapi): Don't crash \*_details services on a type of the wrong kind (backport `#1371 <https://github.com/RobotWebTools/rosbridge_suite/issues/1371>`_) (`#1377 <https://github.com/RobotWebTools/rosbridge_suite/issues/1377>`_)
+* fix(rosapi): Don't crash when a node exits during publishers/subscribers lookup (`#1370 <https://github.com/RobotWebTools/rosbridge_suite/issues/1370>`_) (`#1373 <https://github.com/RobotWebTools/rosbridge_suite/issues/1373>`_)
+* fix(rosapi): get_param_names deny-all glob filtering (`#1361 <https://github.com/RobotWebTools/rosbridge_suite/issues/1361>`_) (`#1365 <https://github.com/RobotWebTools/rosbridge_suite/issues/1365>`_)
+* fix(rosapi): Handle bounded string and sequence field types (`#1312 <https://github.com/RobotWebTools/rosbridge_suite/issues/1312>`_) (`#1353 <https://github.com/RobotWebTools/rosbridge_suite/issues/1353>`_)
+* fix(rosapi): Don't crash on node_details for a node that is not running (`#1346 <https://github.com/RobotWebTools/rosbridge_suite/issues/1346>`_) (`#1350 <https://github.com/RobotWebTools/rosbridge_suite/issues/1350>`_)
+* fix(rosapi): Keep the param client cache from crashing the node (`#1308 <https://github.com/RobotWebTools/rosbridge_suite/issues/1308>`_) (`#1314 <https://github.com/RobotWebTools/rosbridge_suite/issues/1314>`_)
+* fix(rosapi): Resolve action types without ros2cli (`#1307 <https://github.com/RobotWebTools/rosbridge_suite/issues/1307>`_) (`#1310 <https://github.com/RobotWebTools/rosbridge_suite/issues/1310>`_)
 * Contributors: Błażej Sowa, Sandro Covo, hoyadong1
 
-4.2.1 (2026-08-12)
+2.7.1 (2026-08-12)
 ------------------
 * fix: Properly handle an empty list in params_glob
-* fix: Correct regex patterns in test_stringify_field_types (`#1299 <https://github.com/RobotWebTools/rosbridge_suite/issues/1299>`_)
 * Contributors: Błażej Sowa
 
-4.2.0 (2026-05-27)
+2.7.0 (2026-05-27)
 ------------------
-* feat: Provide separate arguments for publish and subscribe topic globs (`#1260 <https://github.com/RobotWebTools/rosbridge_suite/issues/1260>`_)
-* fix: avoid rosapi crash on requesting typedefs for non-existent packages (`#1239 <https://github.com/RobotWebTools/rosbridge_suite/issues/1239>`_)
-* chore: Update cmake minimum version to 3.20 (`#1232 <https://github.com/RobotWebTools/rosbridge_suite/issues/1232>`_)
+* feat: Provide separate arguments for publish and subscribe topic globs (backport `#1260 <https://github.com/RobotWebTools/rosbridge_suite/issues/1260>`_) (`#1267 <https://github.com/RobotWebTools/rosbridge_suite/issues/1267>`_)
+* fix: avoid rosapi crash on requesting typedefs for non-existent packages (`#1239 <https://github.com/RobotWebTools/rosbridge_suite/issues/1239>`_) (`#1241 <https://github.com/RobotWebTools/rosbridge_suite/issues/1241>`_)
 * Contributors: Błażej Sowa, Harshdeep Singh, p7yong
 
-4.1.0 (2026-04-02)
+2.6.0 (2026-04-02)
 ------------------
-* feat: Cache rosapi get/set parameter clients (`#1201 <https://github.com/RobotWebTools/rosbridge_suite/issues/1201>`_)
+* feat: Cache rosapi get/set parameter clients (backport `#1201 <https://github.com/RobotWebTools/rosbridge_suite/issues/1201>`_) (`#1212 <https://github.com/RobotWebTools/rosbridge_suite/issues/1212>`_)
 * Contributors: Błażej Sowa
 
-4.0.0 (2026-03-02)
+2.5.0 (2026-03-02)
 ------------------
 
-3.0.2 (2025-11-20)
+2.4.2 (2025-11-20)
 ------------------
-* fix: Invert success check for set_param function (`#1133 <https://github.com/RobotWebTools/rosbridge_suite/issues/1133>`_)
+* fix: Invert success check for set_param function (backport `#1133 <https://github.com/RobotWebTools/rosbridge_suite/issues/1133>`_) (`#1134 <https://github.com/RobotWebTools/rosbridge_suite/issues/1134>`_)
 * Contributors: Błażej Sowa
 
-3.0.1 (2025-11-17)
+2.4.1 (2025-11-17)
 ------------------
 
-3.0.0 (2025-11-04)
+2.4.0 (2025-11-04)
 ------------------
-* chore: Update pre-commit hooks (`#1090 <https://github.com/RobotWebTools/rosbridge_suite/issues/1090>`_)
-* Fix mypy errors (`#1084 <https://github.com/RobotWebTools/rosbridge_suite/issues/1084>`_)
-* refactor: Add type annotations to all functions and methods (`#1069 <https://github.com/RobotWebTools/rosbridge_suite/issues/1069>`_)
+* chore: Update pre-commit hooks (backport `#1090 <https://github.com/RobotWebTools/rosbridge_suite/issues/1090>`_) (`#1092 <https://github.com/RobotWebTools/rosbridge_suite/issues/1092>`_)
+* Fix mypy errors (backport `#1084 <https://github.com/RobotWebTools/rosbridge_suite/issues/1084>`_) (`#1085 <https://github.com/RobotWebTools/rosbridge_suite/issues/1085>`_)
+* refactor: Add type annotations to all functions and methods (`#1079 <https://github.com/RobotWebTools/rosbridge_suite/issues/1079>`_)
 * fix: Change warn to warning (`#1067 <https://github.com/RobotWebTools/rosbridge_suite/issues/1067>`_)
 * refactor: Enable various ruff checks and fix lint errors (`#1059 <https://github.com/RobotWebTools/rosbridge_suite/issues/1059>`_)
 * chore: Use ruff to replace other linters used in pre-commit hook (`#1058 <https://github.com/RobotWebTools/rosbridge_suite/issues/1058>`_)
@@ -54,7 +52,7 @@ Changelog for package rosapi
 * fix: Clean up package dependencies (`#1053 <https://github.com/RobotWebTools/rosbridge_suite/issues/1053>`_)
 * feat: Add interface and service for retrieving action type (`#1046 <https://github.com/RobotWebTools/rosbridge_suite/issues/1046>`_)
 * fix: ament_mypy errors (`#1039 <https://github.com/RobotWebTools/rosbridge_suite/issues/1039>`_)
-* Contributors: Błażej Sowa, MNV Chaitanya Kumar, pascalauroboa
+* Contributors: Błażej Sowa, MNV Chaitanya Kumar, pascalauroboa, Sebastian Castro
 
 2.3.0 (2025-05-19)
 ------------------
